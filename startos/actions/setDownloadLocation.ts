@@ -60,7 +60,7 @@ export const inputSpec = InputSpec.of({
           incompleteOnLocal: Value.toggle({
             name: i18n('Keep Unfinished Downloads on Local Storage'),
             description: i18n(
-              "Downloads are written to qBittorrent's own storage and moved to the shared volume only once complete. On an external drive the finished file is then written in one pass instead of in scattered pieces, which suits slow or shingled (SMR) drives. qBittorrent's own storage needs room for everything still downloading, and a volume on the server's internal storage gains nothing from this.",
+              "Downloads are written to qBittorrent's own storage and moved to the shared volume only once complete. On an external drive the finished file is then written in one pass instead of in scattered pieces, which suits slow or shingled (SMR) drives. Useful for external HDDs where defragmentation is desired. qBittorrent's own storage needs room for everything still downloading, and a volume on the server's internal storage gains nothing from this.",
             ),
             default: false,
           }),
