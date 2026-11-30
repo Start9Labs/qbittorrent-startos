@@ -106,8 +106,10 @@ upsert_migrated BitTorrent 'Session\UseRandomPort' false 'General\UseRandomPort'
 upsert BitTorrent 'Session\AnnouncePort' "$QBT_ANNOUNCE_PORT"
 upsert_migrated Network PortForwardingEnabled false 'Connection\UPnP'
 
-upsert BitTorrent 'Session\DefaultSavePath' "$SAVE/"
-upsert BitTorrent 'Session\TempPath' "$SAVE/incomplete/"
+SAVE_INI="$(QBT_RAW_VALUE="$SAVE/" python3 /assets/scripts/qsettings.py)"
+TEMP_INI="$(QBT_RAW_VALUE="$SAVE/incomplete/" python3 /assets/scripts/qsettings.py)"
+upsert BitTorrent 'Session\DefaultSavePath' "$SAVE_INI"
+upsert BitTorrent 'Session\TempPath' "$TEMP_INI"
 
 if [ -n "$QBT_PW_HASH" ]; then
   upsert_webui Password_PBKDF2 "\"$QBT_PW_HASH\""

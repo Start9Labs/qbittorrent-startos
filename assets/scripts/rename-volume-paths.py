@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
-"""Rewrite the paths qBittorrent has recorded after a shared volume is renamed.
+"""Synchronize recorded shared-volume paths before qBittorrent starts, as root.
 
-Usage: rename-volume-paths.py '{"/mnt/volumes/Old": "/mnt/volumes/New", ...}'
-
-A shared volume is mounted under its name, so renaming it in StartOS moves
-every file on it to a new path. qBittorrent keeps absolute paths in each
-torrent's resume data, in its categories, watched folders and RSS rules, and
-in qBittorrent.conf; left alone, every torrent on the volume would come up
-"missing files". Run before qBittorrent starts, as root; nothing on disk is
-moved, only the recorded paths change.
+The argument contains `known` names, desired `names`, and old-to-new `renames`.
+The caller persists each returned name map and repeats until `done` is true.
+A durable journal replays prepared results rather than renaming them again.
+The acknowledged journal remains available to recover a lost history write.
 """
+import base64
+from contextlib import closing
 import glob
 import json
 import os
+import sqlite3
 import sys
 
+from qsettings import ini_string, ini_strings
+
 PROFILE = "/config/qBittorrent"
-RENAMES = json.loads(sys.argv[1])
+JOURNAL = "/config/.volume-rename.json"
+REQUEST = json.loads(sys.argv[1])
+RENAMES = REQUEST["renames"]
+BACKUP_DB = f"{PROFILE}/BackupTorrentFiles.db"
+BACKUP_TABLE = "QBT_KeyValueDataStorage_BackupTorrentFiles"
 
 
 def moved(path):
@@ -36,14 +41,25 @@ def moved_bytes(raw):
 
 
 def replace(path, data):
-    """Write `data` over `path`, keeping its owner and mode."""
-    stat = os.stat(path)
+    """Durably replace a file, preserving an existing owner and mode."""
+    stat = os.stat(path) if os.path.exists(path) else None
     tmp = path + ".volume-rename"
     with open(tmp, "wb") as out:
         out.write(data)
-    os.chown(tmp, stat.st_uid, stat.st_gid)
-    os.chmod(tmp, stat.st_mode & 0o7777)
+        os.chown(
+            tmp,
+            stat.st_uid if stat else os.getuid(),
+            stat.st_gid if stat else os.getgid(),
+        )
+        os.chmod(tmp, (stat.st_mode & 0o7777) if stat else 0o600)
+        out.flush()
+        os.fsync(out.fileno())
     os.replace(tmp, path)
+    directory = os.open(os.path.dirname(path), os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 # --- bencode: values keep their type, dicts keep their key order -------------
@@ -112,46 +128,125 @@ def rewrite_json(value):
     return value
 
 
-def main():
-    count = 0
-
-    for path in glob.glob(f"{PROFILE}/BT_backup/*.fastresume"):
-        with open(path, "rb") as f:
-            data = rewrite_resume(f.read())
-        if data is not None:
-            replace(path, data)
-            count += 1
-
-    for path in (
-        f"{PROFILE}/categories.json",
-        f"{PROFILE}/watched_folders.json",
-        f"{PROFILE}/rss/download_rules.json",
-    ):
-        if not os.path.exists(path):
+def rewrite_conf(data):
+    lines = data.split("\n")
+    out = []
+    for line in lines:
+        key, eq, value = line.partition("=")
+        if not eq:
+            out.append(line)
             continue
-        with open(path, encoding="utf-8") as f:
-            before = json.load(f)
-        after = rewrite_json(before)
-        if after != before:
-            replace(path, json.dumps(after, indent=4).encode("utf-8"))
-            count += 1
-
-    conf = f"{PROFILE}/qBittorrent.conf"
-    if os.path.exists(conf):
-        with open(conf, encoding="utf-8") as f:
-            lines = f.read().split("\n")
-        out = []
-        for line in lines:
-            key, eq, value = line.partition("=")
-            new = moved(value) if eq else None
-            out.append(line if new is None else key + eq + new)
-        if out != lines:
-            replace(conf, "\n".join(out).encode("utf-8"))
-            count += 1
-
-    for old, new in RENAMES.items():
-        print(f"Shared volume renamed: {old} -> {new}")
-    print(f"Updated the recorded paths in {count} file(s)")
+        before = ini_strings(value)
+        after = [moved(path) or path for path in before]
+        out.append(
+            line if before == after else key + eq + ", ".join(map(ini_string, after))
+        )
+    return None if out == lines else "\n".join(out).encode("utf-8")
 
 
-main()
+def backup_updates():
+    if not os.path.exists(BACKUP_DB):
+        return []
+    with closing(sqlite3.connect(BACKUP_DB)) as db:
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (BACKUP_TABLE,),
+        ).fetchone():
+            return []
+        return [
+            [row_id, new]
+            for row_id, value in db.execute(f'SELECT id, value FROM "{BACKUP_TABLE}"')
+            if isinstance(value, str) and (new := moved(value)) is not None
+        ]
+
+
+def prepare():
+    plan = {"names": REQUEST["names"], "committed": False, "files": [], "backups": []}
+
+    def add(path, data):
+        if data is not None:
+            plan["files"].append([path, base64.b64encode(data).decode("ascii")])
+
+    if RENAMES:
+        for path in glob.glob(f"{PROFILE}/BT_backup/*.fastresume"):
+            with open(path, "rb") as f:
+                add(path, rewrite_resume(f.read()))
+
+        for path in (
+            f"{PROFILE}/categories.json",
+            f"{PROFILE}/watched_folders.json",
+            f"{PROFILE}/rss/download_rules.json",
+        ):
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                before = json.load(f)
+            after = rewrite_json(before)
+            if after != before:
+                add(path, json.dumps(after, indent=4).encode("utf-8"))
+
+        conf = f"{PROFILE}/qBittorrent.conf"
+        if os.path.exists(conf):
+            with open(conf, encoding="utf-8") as f:
+                add(conf, rewrite_conf(f.read()))
+        plan["backups"] = backup_updates()
+    plan["message"] = (
+        "\n".join(
+            [f"Shared volume renamed: {old} -> {new}" for old, new in RENAMES.items()]
+            + [
+                f"Updated the recorded paths in {len(plan['files'])} file(s) "
+                f"and {len(plan['backups'])} backup record(s)"
+            ]
+        )
+        if RENAMES
+        else ""
+    )
+    return plan
+
+
+def apply(plan):
+    for path, data in plan["files"]:
+        replace(path, base64.b64decode(data))
+    if plan["backups"]:
+        with closing(sqlite3.connect(BACKUP_DB)) as db:
+            db.execute("PRAGMA synchronous = FULL")
+            with db:
+                db.executemany(
+                    f'UPDATE "{BACKUP_TABLE}" SET value = ? WHERE id = ?',
+                    [(value, row_id) for row_id, value in plan["backups"]],
+                )
+
+
+def save_plan(plan):
+    replace(JOURNAL, json.dumps(plan).encode("utf-8"))
+
+
+def result(plan, done):
+    return {
+        "names": plan["names"],
+        "done": done,
+        "message": "" if done else plan["message"],
+    }
+
+
+def main():
+    if os.path.exists(JOURNAL):
+        with open(JOURNAL, encoding="utf-8") as f:
+            plan = json.load(f)
+        if not plan["committed"]:
+            if REQUEST["known"] != plan["names"]:
+                apply(plan)
+                return result(plan, False)
+            plan["committed"] = True
+            save_plan(plan)
+        if REQUEST["known"] != plan["names"]:
+            return {"names": plan["names"], "done": False, "message": ""}
+    if REQUEST["known"] == REQUEST["names"]:
+        return {"names": REQUEST["names"], "done": True, "message": ""}
+    plan = prepare()
+    save_plan(plan)
+    apply(plan)
+    return result(plan, False)
+
+
+print(json.dumps(main()))

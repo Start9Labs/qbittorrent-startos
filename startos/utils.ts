@@ -18,8 +18,8 @@ export const filebrowserMountpoint = '/mnt/filebrowser'
 export const sharedVolumePath = (name: string) => `/mnt/volumes/${name}`
 
 /**
- * Volumes whose name changed since qBittorrent last ran with them, as old path
- * to new path. Compared by id, so two volumes swapping names is two renames.
+ * Old-to-new paths for granted volumes since their paths were synchronized.
+ * Includes unavailable volumes; compared by id to preserve name swaps.
  */
 export function renamedVolumePaths(
   known: Record<string, string>,

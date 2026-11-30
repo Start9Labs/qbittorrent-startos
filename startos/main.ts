@@ -169,35 +169,39 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addOneshot('volume-paths', {
       subcontainer,
       exec: {
-        // A volume renamed in StartOS is mounted under its new name, so the
-        // paths qBittorrent recorded under the old one are rewritten before it
-        // starts. The names are remembered only once that has succeeded.
+        // Finish the persisted rename batch before starting any torrent workload.
         fn: async (subcontainer) => {
-          const known = await storeJson.read((s) => s.sharedVolumeNames).once()
-          const renames = renamedVolumePaths(known ?? {}, mounted)
-          if (Object.keys(renames).length) {
+          let known =
+            (await storeJson.read((s) => s.sharedVolumeNames).once()) ?? {}
+          const desired = Object.fromEntries(
+            grants.map(({ id, name }) => [id, name]),
+          )
+          while (true) {
             const { stdout } = await subcontainer.execFail(
               [
                 'python3',
                 '/assets/scripts/rename-volume-paths.py',
-                JSON.stringify(renames),
+                JSON.stringify({
+                  known,
+                  names: desired,
+                  renames: renamedVolumePaths(known, grants),
+                }),
               ],
-              { user: 'root' },
+              { user: 'root', timeout: null },
             )
-            console.info(String(stdout).trim())
-          }
-          // An offline volume keeps the name it was last mounted under, so its
-          // rename is still applied once it is back.
-          const names = Object.fromEntries(
-            grants.map(({ id, name }) => [
-              id,
-              (unavailable.some((v) => v.id === id) && known?.[id]) || name,
-            ]),
-          )
-          if (JSON.stringify(names) !== JSON.stringify(known ?? {})) {
-            await storeJson.update(effects, (store) =>
-              store ? { ...store, sharedVolumeNames: names } : null,
-            )
+            const result: {
+              names: Record<string, string>
+              done: boolean
+              message: string
+            } = JSON.parse(String(stdout))
+            if (result.message) console.info(result.message)
+            if (JSON.stringify(result.names) !== JSON.stringify(known)) {
+              await storeJson.merge(effects, {
+                sharedVolumeNames: result.names,
+              })
+            }
+            known = result.names
+            if (result.done) break
           }
           return null
         },

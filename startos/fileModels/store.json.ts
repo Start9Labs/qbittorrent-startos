@@ -24,9 +24,7 @@ const shape = z.looseObject({
   // name can be edited — and the subfolder inside it.
   sharedVolumeId: z.string().optional().catch(undefined),
   sharedVolumeSubpath: z.string().catch('qbittorrent'),
-  // The name each granted volume was mounted under on the last start, by id.
-  // A name that differs from it is a rename, and qBittorrent's recorded paths
-  // are rewritten to match before it starts.
+  // Names synchronized into qBittorrent's recorded paths, including offline grants.
   sharedVolumeNames: z.record(z.string(), z.string()).catch({}),
 })
 
