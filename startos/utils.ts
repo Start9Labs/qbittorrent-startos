@@ -12,10 +12,28 @@ export const peerPort = 6881
 export const nextexplorerMountpoint = '/mnt/nextexplorer'
 export const filebrowserMountpoint = '/mnt/filebrowser'
 
-// Where the shared volume chosen for downloads is mounted. Fixed rather than
-// derived from the volume's name: qBittorrent records every torrent's absolute
-// save path, so a path that followed a rename would orphan them all.
-export const sharedVolumeMountpoint = '/mnt/shared'
+// Every granted shared volume is mounted here under its name. The *arr
+// packages, NZBGet and Jellyfin use the same path, which is what lets one of
+// them open a file by the path another recorded.
+export const sharedVolumePath = (name: string) => `/mnt/volumes/${name}`
+
+/**
+ * Volumes whose name changed since qBittorrent last ran with them, as old path
+ * to new path. Compared by id, so two volumes swapping names is two renames.
+ */
+export function renamedVolumePaths(
+  known: Record<string, string>,
+  grants: { id: string; name: string }[],
+): Record<string, string> {
+  return Object.fromEntries(
+    grants
+      .filter(({ id, name }) => known[id] !== undefined && known[id] !== name)
+      .map(({ id, name }) => [
+        sharedVolumePath(known[id]),
+        sharedVolumePath(name),
+      ]),
+  )
+}
 
 export function resolveSharedDownloadPath(
   store: Pick<

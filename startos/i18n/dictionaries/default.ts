@@ -50,6 +50,9 @@ const dict = {
   'Shared Volume Subfolder': 37,
   'Folder on the shared volume where downloads are saved. Created automatically.': 38,
   'qBittorrent needs read/write access to that shared volume. Change its access under Shared Volumes in StartOS, then run this action again.': 39,
+  'Shared Volumes': 40,
+  'Not available: ${names}': 41,
+  'Available under /mnt/volumes: ${names}': 42,
 } as const
 
 /**

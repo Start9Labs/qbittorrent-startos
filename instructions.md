@@ -29,11 +29,14 @@ A shared volume is a folder StartOS manages outside any one service — on your 
 2. Give qBittorrent **Read/write** access to it, either there or on this service's **Shared Volumes** tab.
 3. Run the **"Set Download Location"** action, choose **Shared volume**, pick the volume, and (optionally) change the subfolder (default `qbittorrent`).
 
+Inside qBittorrent the volume is the folder `/mnt/volumes/<volume name>`, so downloads land in `/mnt/volumes/<volume name>/qbittorrent`. Every volume you give qBittorrent access to appears under `/mnt/volumes` this way, and you can save an individual torrent or a category to any of them.
+
 Things to know:
 
 - **qBittorrent stops if it loses the volume.** If you remove its access, change it to read-only, or the volume goes offline — an unplugged drive, a network share that is down — qBittorrent does not run, and the **Download Location** health check says why. It starts again by itself once the volume is back with read/write access. To use a different place instead, run **"Set Download Location"**.
-- **Renaming the volume in StartOS is safe.** Your torrents keep working.
-- **Only the volume you choose is used.** Giving qBittorrent access to other volumes does nothing until you choose one of them here.
+- **Renaming a volume in StartOS renames its folder**, and qBittorrent updates your torrents, categories and watched folders to the new path when it restarts.
+- **Giving, changing, renaming or removing access restarts qBittorrent**, which takes a few seconds.
+- **If another volume you gave it is offline**, qBittorrent keeps running, the **Shared Volumes** health check names what is missing, and torrents saved there show missing files until it is back.
 - **Back the volume up separately.** A backup of qBittorrent does not include downloads on a shared volume; select the volume itself when you create a StartOS backup.
 
 ### Saving downloads into NextExplorer or FileBrowser Quantum
@@ -50,8 +53,8 @@ To go back, run the action again and choose **Local storage**.
 Notes:
 
 - Changing the location affects **new** downloads only — it does not move files you already downloaded.
-- Other services on this server that import qBittorrent's downloads use the NextExplorer or FileBrowser Quantum folder selected here; they cannot reach downloads kept in local storage. For downloads on a shared volume, such a service needs its own access to that volume and has to support shared volumes itself.
-- Inside qBittorrent's own **Tools > Options > Directories**, the save path is managed for you; keep downloads under the active location (`/downloads`, `/mnt/shared`, `/mnt/nextexplorer` or `/mnt/filebrowser`, whichever is selected). Paths outside the mounted locations are not stored and will be lost on restart.
+- Other services on this server that import qBittorrent's downloads use the NextExplorer or FileBrowser Quantum folder selected here; they cannot reach downloads kept in local storage. For downloads on a shared volume, give that service access to the same volume: it sees the files at the same `/mnt/volumes/<volume name>` path.
+- Inside qBittorrent's own **Tools > Options > Directories**, the save path is managed for you; keep downloads under the active location (`/downloads`, a shared volume under `/mnt/volumes`, `/mnt/nextexplorer` or `/mnt/filebrowser`, whichever is selected). Paths outside the mounted locations are not stored and will be lost on restart.
 - You can still add custom download folders and automatic file management within the active location.
 
 ## Adding Torrents

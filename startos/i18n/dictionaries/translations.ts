@@ -42,6 +42,9 @@ export default {
     37: 'Subcarpeta del volumen compartido',
     38: 'Carpeta del volumen compartido donde se guardan las descargas. Se crea automáticamente.',
     39: 'qBittorrent necesita acceso de lectura y escritura a ese volumen compartido. Cambie su acceso en Volúmenes compartidos en StartOS y vuelva a ejecutar esta acción.',
+    40: 'Volúmenes compartidos',
+    41: 'No disponibles: ${names}',
+    42: 'Disponibles en /mnt/volumes: ${names}',
   },
   de_DE: {
     0: 'qBittorrent wird gestartet!',
@@ -84,6 +87,9 @@ export default {
     37: 'Unterordner auf dem geteilten Volume',
     38: 'Ordner auf dem geteilten Volume, in dem Downloads gespeichert werden. Wird automatisch erstellt.',
     39: 'qBittorrent benötigt Lese-/Schreibzugriff auf dieses geteilte Volume. Ändern Sie den Zugriff unter Geteilte Volumes in StartOS und führen Sie diese Aktion dann erneut aus.',
+    40: 'Geteilte Volumes',
+    41: 'Nicht verfügbar: ${names}',
+    42: 'Verfügbar unter /mnt/volumes: ${names}',
   },
   pl_PL: {
     0: 'Uruchamianie qBittorrent!',
@@ -126,6 +132,9 @@ export default {
     37: 'Podfolder na woluminie współdzielonym',
     38: 'Folder na woluminie współdzielonym, w którym zapisywane są pobrania. Tworzony automatycznie.',
     39: 'qBittorrent potrzebuje dostępu do odczytu i zapisu do tego woluminu współdzielonego. Zmień dostęp w sekcji Woluminy współdzielone w StartOS, a następnie uruchom tę akcję ponownie.',
+    40: 'Woluminy współdzielone',
+    41: 'Niedostępne: ${names}',
+    42: 'Dostępne w /mnt/volumes: ${names}',
   },
   fr_FR: {
     0: 'Démarrage de qBittorrent !',
@@ -168,5 +177,8 @@ export default {
     37: 'Sous-dossier du volume partagé',
     38: 'Dossier du volume partagé où les téléchargements sont enregistrés. Créé automatiquement.',
     39: 'qBittorrent a besoin d’un accès en lecture/écriture à ce volume partagé. Modifiez son accès sous Volumes partagés dans StartOS, puis relancez cette action.',
+    40: 'Volumes partagés',
+    41: 'Indisponibles : ${names}',
+    42: 'Disponibles sous /mnt/volumes : ${names}',
   },
 } satisfies Record<string, LangDict>

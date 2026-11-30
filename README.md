@@ -86,7 +86,9 @@ Two volumes. `main` is mounted twice at different subpaths, its root unmounted; 
 
 The downloads mount matters more than it looks: the image's default save path is `/downloads`, and without a volume there the content would land on the container's ephemeral filesystem and vanish on every restart.
 
-When downloads are routed to a shared volume, that volume is mounted **read-write** at `/mnt/shared` and the local `downloads/` subpath sits unused. The mountpoint is fixed and does not follow the volume's name: qBittorrent records each torrent's absolute save path, so renaming the volume in StartOS changes nothing here. Only the chosen volume is mounted; granting qBittorrent other volumes has no effect. Local and attached-drive volumes map uid 1000 like the package's own volumes. On a network (CIFS) volume files appear owned by `nobody` with open permissions and cannot be chowned; the wrapper's chown is allowed to fail.
+Every shared volume granted to qBittorrent is mounted at `/mnt/volumes/<volume name>`, read-write or read-only as granted, whatever the download target; a volume chosen as the download location must be read/write, and the local `downloads/` subpath then sits unused. The path is the same one Sonarr, Radarr, Lidarr and Bazarr mount the volume at, which is what lets them import a finished download by the path qBittorrent reports. Local and attached-drive volumes map uid 1000 like the package's own volumes. On a network (CIFS) volume files appear owned by `nobody` with open permissions and cannot be chowned; the wrapper's chown is allowed to fail.
+
+**A rename is followed.** The mountpoint carries the volume's name, and qBittorrent records absolute paths, so `store.json` remembers the name each volume id was last mounted under. When a name differs at start, the `volume-paths` oneshot runs `assets/scripts/rename-volume-paths.py` before qBittorrent starts: it rewrites the old prefix to the new one in every torrent's resume data (`BT_backup/*.fastresume`: `save_path`, `qBt-savePath`, `qBt-downloadPath`), in `categories.json`, `watched_folders.json`, `rss/download_rules.json` and in `qBittorrent.conf`, and logs what it renamed. No file on the volume is touched. If the script fails the daemon does not start and the old names stay recorded, so the next start retries. A volume that is revoked is forgotten, so one renamed while qBittorrent had no access to it is not followed.
 
 When downloads are routed to NextExplorer or FileBrowser Quantum, that service's data volume is additionally mounted **read-write** at `/mnt/nextexplorer` or `/mnt/filebrowser`, and the local `downloads/` subpath sits unused. NextExplorer's volume root holds one directory per location (each is listed under Locations in NextExplorer), so its subfolder starts with a location name — `Files/qbittorrent` by default.
 
@@ -106,11 +108,12 @@ Three models, none of them qBittorrent's config — that file is written by the 
 | `apiKey`              | Init, when missing    | The Web API key: `qbt_` plus 28 letters and digits, the format qBittorrent accepts |
 | `downloadTarget`      | Set Download Location | `local`, `volume`, `nextexplorer` or `filebrowser`                                 |
 | `sharedVolumeId`      | Set Download Location | The chosen shared volume's stable id, never its name                               |
+| `sharedVolumeNames`   | Every start           | Volume id to the name it was last mounted under; a difference is a rename          |
 | `sharedVolumeSubpath` | Set Download Location | Kept across a switch away, so it reappears                                         |
 | `nextexplorerSubpath` | Set Download Location | Kept across a switch away, so it reappears                                         |
 | `filebrowserSubpath`  | Set Download Location | Kept across a switch back to local, so it reappears                                |
 
-The password hash, API key, download target, and resolved download path are read reactively, and so are the shared-volume grants while a shared volume is the target; changing them restarts the service to apply the change, since the wrapper script only runs at boot. The wrapper upserts `apiKey` as `WebUI\APIKey`, so a key rolled or deleted in the Web UI is restored on the next start.
+The password hash, API key, download target, and resolved download path are read reactively, and so are the shared-volume grants; changing them, including a rename, restarts the service to apply the change, since the wrapper script only runs at boot. The wrapper upserts `apiKey` as `WebUI\APIKey`, so a key rolled or deleted in the Web UI is restored on the next start.
 
 **qBittorrent owns the download location.** `download-location.json` publishes `{ "downloadPath": "/mnt/nextexplorer/Files/qbittorrent" }` (or the selected `/mnt/filebrowser/...` path) on `public`; private local storage publishes `{ "downloadPath": null }`. A shared-volume target also publishes a null `downloadPath`, plus `"sharedVolume": { "id": "<volume id>", "subpath": "qbittorrent" }` (null for every other target): grants do not pass through dependency mounts, so a dependent needs its own grant to that volume and mounts it itself, and a dependent that predates the key sees the same thing as local storage. The path is the absolute shared root used by qBittorrent, with the same defaults and leading/trailing slash trimming. It resolves only in a dependent that mounts the same file manager volume at the same mountpoint, exported as `nextexplorerMountpoint` and `filebrowserMountpoint` from `startos/utils.ts`; a missing or invalid `downloadPath` reads as null. It represents persisted intent, not daemon availability, and init keeps it current even while qBittorrent is stopped. Dependents mount `public` read-only and read this file rather than changing qBittorrent's global save path. The model exports `downloadLocationFile`, `downloadLocationShape`, and `downloadLocationJson` from `startos/fileModels/downloadLocation.ts`; `resolveSharedDownloadPath` and `resolveSharedVolumeTarget` in `startos/utils.ts` own the resolution. This file contains no credentials.
 
@@ -193,14 +196,15 @@ Checked on every init, not just at install — clearing the hash brings the task
 
 ## Health Checks
 
-One check on the only daemon, and one that replaces it when a shared-volume download target cannot be used.
+One check on the only daemon, one that replaces it when a shared-volume download target cannot be used, and one for the shared volumes while any is granted.
 
 | Check               | Displayed           | Method                                                   |
 | ------------------- | ------------------- | -------------------------------------------------------- |
 | `primary`           | "Web Interface"     | Port 8080 is listening                                   |
 | `download-location` | "Download Location" | Always failing; present only instead of `primary`, below |
+| `shared-volumes`    | "Shared Volumes"    | Names the mounted volumes, or fails naming offline ones  |
 
-**qBittorrent is not started when its shared volume cannot be written.** If the chosen volume's grant has been revoked, changed to read-only, or the volume is offline (an unplugged drive, an unreachable share), `main` starts no daemon and reports `download-location` as failing with the reason, rather than letting every torrent error against a missing or read-only path. `qbittorrent-sub` does not exist in that state, so `attach` fails. The grants are read reactively, so restoring read/write access or the volume coming back restarts the service into its normal state; choosing another target with Set Download Location does the same. The volume's name in the message is the one read at start and can lag a rename.
+**qBittorrent is not started when its shared volume cannot be written.** If the chosen volume's grant has been revoked, changed to read-only, or the volume is offline (an unplugged drive, an unreachable share), `main` starts no daemon and reports `download-location` as failing with the reason, rather than letting every torrent error against a missing or read-only path. `qbittorrent-sub` does not exist in that state, so `attach` fails. The grants are read reactively, so restoring read/write access or the volume coming back restarts the service into its normal state; choosing another target with Set Download Location does the same. A granted volume that is offline but is not the download location only fails `shared-volumes`; qBittorrent runs, and torrents saved there show missing files until it is back.
 
 qBittorrent binds quickly, so a failure means it did not start. One cause is worth knowing because it presents as nothing at all:
 
@@ -227,7 +231,7 @@ The `main` volume is copied wholesale — `sdk.Backups.ofVolumes('main')`. No du
 5. **Downloads routed to a shared volume, NextExplorer or FileBrowser Quantum are not in this service's backup.**
 6. **The peer port is masked** and is not meant to be opened in a browser.
 7. **No riscv64 build.** x86_64 and aarch64 only.
-8. **One shared volume at a time.** Only the volume chosen as the download location is mounted; other granted volumes are not visible inside qBittorrent.
+8. **A renamed volume is followed only with the default resume storage.** With qBittorrent's experimental SQLite resume-data storage, a rename leaves torrents on that volume pointing at the old path; set their location again in the Web UI.
 9. **Shared volumes need StartOS 0.4.3 or later**, which this package requires.
 
 ---
@@ -244,7 +248,7 @@ subcontainers:
   - qbittorrent-sub # the only container
 volumes:
   main: its config/ at /config, its downloads/ at /downloads; store.json unmounted
-  shared volume: the one chosen as download target, read-write at /mnt/shared
+  shared volumes: every granted one at /mnt/volumes/<name>, read-write or read-only as granted
   public: api-key and download-location.json, unmounted; dependents mount it read-only
 file_models:
   - store.json # qBittorrent.conf is written by the wrapper script, not modelled
@@ -275,4 +279,5 @@ tasks:
 health_checks:
   - primary # displayed "Web Interface"
   - download-location # failing, replaces primary while the chosen shared volume is revoked, read-only or offline
+  - shared-volumes # displayed "Shared Volumes"; only while a volume is granted
 ```
