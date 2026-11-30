@@ -37,6 +37,7 @@ Things to know:
 - **Renaming a volume in StartOS renames its folder**, and qBittorrent updates your torrents, categories and watched folders to the new path when it restarts.
 - **Giving, changing, renaming or removing access restarts qBittorrent**, which takes a few seconds.
 - **If another volume you gave it is offline**, qBittorrent keeps running, the **Shared Volumes** health check names what is missing, and torrents saved there show missing files until it is back.
+- **For an external drive, consider "Keep Unfinished Downloads on Local Storage"**, a switch in the same action. A torrent arrives in scattered pieces, which leaves the file fragmented on the drive it is written to; slow and shingled (SMR) drives handle that badly. With the switch on, qBittorrent downloads onto its own storage and moves each download to the volume when it completes, so the drive receives the finished file in one pass. Your server's internal storage needs room for everything still downloading. It does nothing useful for a volume that is itself on the server's internal storage.
 - **Back the volume up separately.** A backup of qBittorrent does not include downloads on a shared volume; select the volume itself when you create a StartOS backup.
 
 ### Saving downloads into NextExplorer or FileBrowser Quantum

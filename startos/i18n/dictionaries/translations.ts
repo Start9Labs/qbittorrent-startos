@@ -45,6 +45,8 @@ export default {
     40: 'Volúmenes compartidos',
     41: 'No disponibles: ${names}',
     42: 'Disponibles en /mnt/volumes: ${names}',
+    43: 'Mantener las descargas sin terminar en el almacenamiento local',
+    44: 'Las descargas se escriben en el almacenamiento propio de qBittorrent y se mueven al volumen compartido solo cuando están completas. En una unidad externa, el archivo terminado se escribe entonces de una sola pasada en lugar de en fragmentos dispersos, lo que conviene a las unidades lentas o de grabación escalonada (SMR). El almacenamiento propio de qBittorrent necesita espacio para todo lo que aún se está descargando, y un volumen en el almacenamiento interno del servidor no gana nada con esto.',
   },
   de_DE: {
     0: 'qBittorrent wird gestartet!',
@@ -90,6 +92,8 @@ export default {
     40: 'Geteilte Volumes',
     41: 'Nicht verfügbar: ${names}',
     42: 'Verfügbar unter /mnt/volumes: ${names}',
+    43: 'Unfertige Downloads im lokalen Speicher behalten',
+    44: 'Downloads werden in den eigenen Speicher von qBittorrent geschrieben und erst nach Abschluss auf das geteilte Volume verschoben. Auf einem externen Laufwerk wird die fertige Datei dann in einem Durchgang statt in verstreuten Teilen geschrieben, was langsamen oder SMR-Laufwerken entgegenkommt. Der eigene Speicher von qBittorrent braucht Platz für alles, was noch heruntergeladen wird, und ein Volume auf dem internen Speicher des Servers gewinnt dadurch nichts.',
   },
   pl_PL: {
     0: 'Uruchamianie qBittorrent!',
@@ -135,6 +139,8 @@ export default {
     40: 'Woluminy współdzielone',
     41: 'Niedostępne: ${names}',
     42: 'Dostępne w /mnt/volumes: ${names}',
+    43: 'Przechowuj nieukończone pobrania w pamięci lokalnej',
+    44: 'Pobrania są zapisywane w pamięci własnej qBittorrent i przenoszone na wolumin współdzielony dopiero po ukończeniu. Na dysku zewnętrznym gotowy plik jest wtedy zapisywany w jednym przebiegu zamiast w rozproszonych fragmentach, co sprzyja dyskom wolnym lub z zapisem gontowym (SMR). Pamięć własna qBittorrent musi pomieścić wszystko, co jest jeszcze pobierane, a wolumin w pamięci wewnętrznej serwera nic na tym nie zyskuje.',
   },
   fr_FR: {
     0: 'Démarrage de qBittorrent !',
@@ -180,5 +186,7 @@ export default {
     40: 'Volumes partagés',
     41: 'Indisponibles : ${names}',
     42: 'Disponibles sous /mnt/volumes : ${names}',
+    43: 'Garder les téléchargements inachevés sur le stockage local',
+    44: "Les téléchargements sont écrits sur le stockage propre à qBittorrent et déplacés vers le volume partagé seulement une fois terminés. Sur un disque externe, le fichier terminé est alors écrit en une seule passe plutôt qu'en morceaux dispersés, ce qui convient aux disques lents ou à enregistrement en bardeaux (SMR). Le stockage propre à qBittorrent doit pouvoir contenir tout ce qui est encore en cours de téléchargement, et un volume situé sur le stockage interne du serveur n'y gagne rien.",
   },
 } satisfies Record<string, LangDict>

@@ -45,8 +45,13 @@ PGID="${PGID:-1000}"
 # Ensure the download dirs exist and are owned by the qBittorrent runtime user.
 # (This script runs as root before s6 drops to PUID:PGID.) Non-recursive so we
 # never rewrite ownership of a large pre-existing download tree.
-mkdir -p "$SAVE" "$SAVE/incomplete"
-chown "$PUID:$PGID" "$SAVE" "$SAVE/incomplete" 2>/dev/null || true
+# Unfinished downloads sit beside the finished ones unless QBT_TEMP_PATH puts
+# them on this service's own volume.
+LOCAL_TEMP=/downloads/incomplete
+TEMP="${QBT_TEMP_PATH:-$SAVE/incomplete}"
+TEMP="${TEMP%/}"
+mkdir -p "$SAVE" "$TEMP"
+chown "$PUID:$PGID" "$SAVE" "$TEMP" 2>/dev/null || true
 
 if [ ! -f "$CONF" ]; then
   cat > "$CONF" <<'QBT_SEED_EOF'
@@ -107,8 +112,17 @@ upsert BitTorrent 'Session\AnnouncePort' "$QBT_ANNOUNCE_PORT"
 upsert_migrated Network PortForwardingEnabled false 'Connection\UPnP'
 
 SAVE_INI="$(QBT_RAW_VALUE="$SAVE/" python3 /assets/scripts/qsettings.py)"
-TEMP_INI="$(QBT_RAW_VALUE="$SAVE/incomplete/" python3 /assets/scripts/qsettings.py)"
+TEMP_INI="$(QBT_RAW_VALUE="$TEMP/" python3 /assets/scripts/qsettings.py)"
 upsert BitTorrent 'Session\DefaultSavePath' "$SAVE_INI"
+# QBT_TEMP_PATH switches qBittorrent's incomplete folder on, so a download is
+# moved to the save path when it completes. Without it the switch is the user's,
+# except that the one this script turned on is turned off again: it is
+# recognised by still pointing at the local folder from another save path.
+if [ -n "$QBT_TEMP_PATH" ]; then
+  upsert BitTorrent 'Session\TempPathEnabled' true
+elif [ "$TEMP" != "$LOCAL_TEMP" ] && grep -qxF "Session\\TempPath=$LOCAL_TEMP/" "$CONF"; then
+  upsert BitTorrent 'Session\TempPathEnabled' false
+fi
 upsert BitTorrent 'Session\TempPath' "$TEMP_INI"
 
 if [ -n "$QBT_PW_HASH" ]; then

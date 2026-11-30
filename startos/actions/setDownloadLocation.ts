@@ -57,6 +57,13 @@ export const inputSpec = InputSpec.of({
             placeholder: 'qbittorrent',
             patterns: [subfolderPattern],
           }),
+          incompleteOnLocal: Value.toggle({
+            name: i18n('Keep Unfinished Downloads on Local Storage'),
+            description: i18n(
+              "Downloads are written to qBittorrent's own storage and moved to the shared volume only once complete. On an external drive the finished file is then written in one pass instead of in scattered pieces, which suits slow or shingled (SMR) drives. qBittorrent's own storage needs room for everything still downloading, and a volume on the server's internal storage gains nothing from this.",
+            ),
+            default: false,
+          }),
         }),
       },
       nextexplorer: {
@@ -120,7 +127,10 @@ export const setDownloadLocation = sdk.Action.withInput(
     const target = store?.downloadTarget ?? 'local'
     const { [target]: value, ...other } = {
       local: {},
-      volume: { subfolder: store?.sharedVolumeSubpath ?? 'qbittorrent' },
+      volume: {
+        subfolder: store?.sharedVolumeSubpath ?? 'qbittorrent',
+        incompleteOnLocal: store?.incompleteOnLocal ?? false,
+      },
       nextexplorer: {
         subfolder: store?.nextexplorerSubpath ?? 'Files/qbittorrent',
       },
@@ -150,6 +160,7 @@ export const setDownloadLocation = sdk.Action.withInput(
         downloadTarget: 'volume',
         sharedVolumeId: grant.id,
         sharedVolumeSubpath: loc.value.subfolder,
+        incompleteOnLocal: loc.value.incompleteOnLocal,
       })
     }
     if (loc.selection === 'nextexplorer') {

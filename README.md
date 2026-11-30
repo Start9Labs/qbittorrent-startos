@@ -112,6 +112,7 @@ Three models, none of them qBittorrent's config — that file is written by the 
 | `sharedVolumeId`      | Set Download Location | The chosen shared volume's stable id, never its name                               |
 | `sharedVolumeNames`   | Every start           | Volume id to its synchronized path name, including offline grants                 |
 | `sharedVolumeSubpath` | Set Download Location | Kept across a switch away, so it reappears                                         |
+| `incompleteOnLocal`   | Set Download Location | With a shared volume: unfinished downloads stay on `main` until complete           |
 | `nextexplorerSubpath` | Set Download Location | Kept across a switch away, so it reappears                                         |
 | `filebrowserSubpath`  | Set Download Location | Kept across a switch back to local, so it reappears                                |
 
@@ -179,6 +180,7 @@ One action whose name flips once a password exists.
 Local storage, or a subfolder on a shared volume or inside NextExplorer or FileBrowser Quantum.
 
 - **Shared volume choices** are the volumes currently granted to qBittorrent, listed by name and stored by id. Read-only grants are listed but cannot be chosen, and with no grant the field is disabled with a pointer to StartOS's Shared Volumes controls. The action re-checks the grant when it runs and fails if the volume is no longer granted read/write.
+- **Keep Unfinished Downloads on Local Storage**, offered with a shared volume: sets qBittorrent's incomplete folder to `/downloads/incomplete` on the `main` volume and switches it on, so each download is moved to the shared volume when it completes. Onto a different filesystem — an external drive or a network share — that move is a sequential copy, which is the point: the file lands unfragmented on a drive that handles scattered writes badly, such as an SMR disk. A local shared volume is on the same btrfs filesystem as `main`, where the move is a reflink and changes nothing on disk. Unfinished downloads on `main` are in this service's backup. Switching it off returns the incomplete folder to `<save path>/incomplete` and switches it off again; otherwise that qBittorrent setting is the user's.
 - **What it changes:** `downloadTarget` and the matching subpath in `store.json` (plus `sharedVolumeId` for a shared volume); through them the container's mounts, the save path, the public download-location export, and the package's dependency.
 - **Cost:** seconds, then a restart.
 - **Repeat safety:** idempotent. Switching back to local leaves the stored subfolder alone, so it reappears if you switch back again.
@@ -267,6 +269,7 @@ startos_managed_env_vars:
   - QBT_PW_HASH # the PBKDF2 value; empty until the password action runs
   - QBT_API_KEY # the Web API key from store.json
   - QBT_SAVE_PATH # resolved from the download-location action
+  - QBT_TEMP_PATH # /downloads/incomplete when unfinished downloads are kept on local storage, else empty
 dependencies:
   - nextexplorer # optional, exists, >=2.2.7:0; only while it is the download target
   - filebrowser # optional, exists, >=#quantum:2.0.2-stable:3; only while it is the download target

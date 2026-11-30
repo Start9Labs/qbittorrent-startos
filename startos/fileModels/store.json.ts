@@ -24,6 +24,9 @@ const shape = z.looseObject({
   // name can be edited — and the subfolder inside it.
   sharedVolumeId: z.string().optional().catch(undefined),
   sharedVolumeSubpath: z.string().catch('qbittorrent'),
+  // With a shared volume as the target: keep unfinished downloads on the
+  // `main` volume and move each one to the shared volume when it completes.
+  incompleteOnLocal: z.boolean().catch(false),
   // Names synchronized into qBittorrent's recorded paths, including offline grants.
   sharedVolumeNames: z.record(z.string(), z.string()).catch({}),
 })

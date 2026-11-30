@@ -52,6 +52,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .read(resolveSharedVolumeTarget)
     .const(effects)
 
+  const incompleteOnLocal = await storeJson
+    .read((s) => s.incompleteOnLocal)
+    .const(effects)
+
   let mounts = sdk.Mounts.of()
     // App config (qBittorrent.conf, categories, RSS, logs, …)
     .mountVolume({
@@ -221,7 +225,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
         // QBT_PW_HASH carries the admin password hash (empty until set);
         // QBT_API_KEY is the Web API key published to dependents;
         // QBT_PROXY_IP is the StartOS proxy, the only trusted X-Forwarded-* source;
-        // QBT_SAVE_PATH is the resolved download directory inside the container.
+        // QBT_SAVE_PATH is the resolved download directory inside the container;
+        // QBT_TEMP_PATH, when set, is where unfinished downloads are kept instead.
         env: {
           PUID: '1000',
           PGID: '1000',
@@ -233,6 +238,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
           QBT_PW_HASH: passwordHash ?? '',
           QBT_API_KEY: apiKey ?? '',
           QBT_SAVE_PATH: savePath,
+          QBT_TEMP_PATH:
+            grant && volumeTarget && incompleteOnLocal
+              ? '/downloads/incomplete'
+              : '',
         },
       },
       ready: {
