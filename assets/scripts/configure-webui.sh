@@ -47,7 +47,6 @@ PGID="${PGID:-1000}"
 # never rewrite ownership of a large pre-existing download tree.
 # Unfinished downloads sit beside the finished ones unless QBT_TEMP_PATH puts
 # them on this service's own volume.
-LOCAL_TEMP=/downloads/incomplete
 TEMP="${QBT_TEMP_PATH:-$SAVE/incomplete}"
 TEMP="${TEMP%/}"
 mkdir -p "$SAVE" "$TEMP"
@@ -116,12 +115,14 @@ TEMP_INI="$(QBT_RAW_VALUE="$TEMP/" python3 /assets/scripts/qsettings.py)"
 upsert BitTorrent 'Session\DefaultSavePath' "$SAVE_INI"
 # QBT_TEMP_PATH switches qBittorrent's incomplete folder on, so a download is
 # moved to the save path when it completes. Without it the switch is the user's,
-# except that the one this script turned on is turned off again: it is
-# recognised by still pointing at the local folder from another save path.
+# except that one this script turned on, recorded by TEMP_MANAGED, is turned off.
+TEMP_MANAGED=/config/.incomplete-on-local
 if [ -n "$QBT_TEMP_PATH" ]; then
+  touch "$TEMP_MANAGED"
   upsert BitTorrent 'Session\TempPathEnabled' true
-elif [ "$TEMP" != "$LOCAL_TEMP" ] && grep -qxF "Session\\TempPath=$LOCAL_TEMP/" "$CONF"; then
+elif [ -f "$TEMP_MANAGED" ]; then
   upsert BitTorrent 'Session\TempPathEnabled' false
+  rm -f "$TEMP_MANAGED"
 fi
 upsert BitTorrent 'Session\TempPath' "$TEMP_INI"
 
