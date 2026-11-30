@@ -196,9 +196,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
             } = JSON.parse(String(stdout))
             if (result.message) console.info(result.message)
             if (JSON.stringify(result.names) !== JSON.stringify(known)) {
-              await storeJson.merge(effects, {
-                sharedVolumeNames: result.names,
-              })
+              // Replaces the record: a merge would keep revoked volumes' names.
+              await storeJson.update(effects, (store) =>
+                store ? { ...store, sharedVolumeNames: result.names } : null,
+              )
             }
             known = result.names
             if (result.done) break
