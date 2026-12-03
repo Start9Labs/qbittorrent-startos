@@ -113,15 +113,24 @@ upsert_migrated Network PortForwardingEnabled false 'Connection\UPnP'
 SAVE_INI="$(QBT_RAW_VALUE="$SAVE/" python3 /assets/scripts/qsettings.py)"
 TEMP_INI="$(QBT_RAW_VALUE="$TEMP/" python3 /assets/scripts/qsettings.py)"
 upsert BitTorrent 'Session\DefaultSavePath' "$SAVE_INI"
-# QBT_TEMP_PATH switches qBittorrent's incomplete folder on, so a download is
-# moved to the save path when it completes. Without it the switch is the user's,
-# except that one this script turned on, recorded by TEMP_MANAGED, is turned off.
+# Restore the native enabled setting when local staging ends.
 TEMP_MANAGED=/config/.incomplete-on-local
+TEMP_ENABLED_KEY='Session\TempPathEnabled'
 if [ -n "$QBT_TEMP_PATH" ]; then
-  touch "$TEMP_MANAGED"
-  upsert BitTorrent 'Session\TempPathEnabled' true
+  if [ ! -f "$TEMP_MANAGED" ]; then
+    previous="$(QBT_K="$TEMP_ENABLED_KEY" awk '
+      BEGIN{ prefix=ENVIRON["QBT_K"] "=" }
+      /^\[/{ ins=($0=="[BitTorrent]") }
+      ins && index($0,prefix)==1{ value=substr($0,length(prefix)+1) }
+      END{ print value }
+    ' "$CONF")"
+    printf '%s\n' "${previous:-false}" > "$TEMP_MANAGED.tmp"
+    mv "$TEMP_MANAGED.tmp" "$TEMP_MANAGED"
+  fi
+  upsert BitTorrent "$TEMP_ENABLED_KEY" true
 elif [ -f "$TEMP_MANAGED" ]; then
-  upsert BitTorrent 'Session\TempPathEnabled' false
+  previous="$(head -n 1 "$TEMP_MANAGED")"
+  upsert BitTorrent "$TEMP_ENABLED_KEY" "${previous:-false}"
   rm -f "$TEMP_MANAGED"
 fi
 upsert BitTorrent 'Session\TempPath' "$TEMP_INI"

@@ -188,7 +188,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                 JSON.stringify({
                   known,
                   names: desired,
-                  renames: renamedVolumePaths(known, grants),
+                  renames: renamedVolumePaths(known, desired),
                 }),
               ],
               { user: 'root', timeout: null },
