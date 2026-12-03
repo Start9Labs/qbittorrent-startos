@@ -17,21 +17,20 @@ export const filebrowserMountpoint = '/mnt/filebrowser'
 // them open a file by the path another recorded.
 export const sharedVolumePath = (name: string) => `/mnt/volumes/${name}`
 
-/**
- * Old-to-new paths for granted volumes since their paths were synchronized.
- * Includes unavailable volumes; compared by id to preserve name swaps.
- */
+/** Recorded paths keep their volume identity even when its name is reused. */
 export function renamedVolumePaths(
   known: Record<string, string>,
-  grants: { id: string; name: string }[],
+  desired: Record<string, string>,
 ): Record<string, string> {
+  const path = (id: string, name: string | undefined) =>
+    name === undefined
+      ? `/dev/null/shared-volumes/${id}`
+      : sharedVolumePath(name)
+  const ids = new Set([...Object.keys(known), ...Object.keys(desired)])
   return Object.fromEntries(
-    grants
-      .filter(({ id, name }) => known[id] !== undefined && known[id] !== name)
-      .map(({ id, name }) => [
-        sharedVolumePath(known[id]),
-        sharedVolumePath(name),
-      ]),
+    [...ids]
+      .filter((id) => known[id] !== desired[id])
+      .map((id) => [path(id, known[id]), path(id, desired[id])]),
   )
 }
 

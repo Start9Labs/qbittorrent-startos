@@ -192,13 +192,16 @@ def prepare():
         plan["backups"] = backup_updates()
     plan["message"] = (
         "\n".join(
-            [f"Shared volume renamed: {old} -> {new}" for old, new in RENAMES.items()]
+            [
+                f"Shared volume path changed: {old} -> {new}"
+                for old, new in RENAMES.items()
+            ]
             + [
                 f"Updated the recorded paths in {len(plan['files'])} file(s) "
                 f"and {len(plan['backups'])} backup record(s)"
             ]
         )
-        if RENAMES
+        if plan["files"] or plan["backups"]
         else ""
     )
     return plan
