@@ -12,6 +12,28 @@ export const peerPort = 6881
 export const nextexplorerMountpoint = '/mnt/nextexplorer'
 export const filebrowserMountpoint = '/mnt/filebrowser'
 
+// Every granted shared volume is mounted here under its name. The *arr
+// packages, NZBGet and Jellyfin use the same path, which is what lets one of
+// them open a file by the path another recorded.
+export const sharedVolumePath = (name: string) => `/mnt/volumes/${name}`
+
+/** Recorded paths keep their volume identity even when its name is reused. */
+export function renamedVolumePaths(
+  known: Record<string, string>,
+  desired: Record<string, string>,
+): Record<string, string> {
+  const path = (id: string, name: string | undefined) =>
+    name === undefined
+      ? `/dev/null/shared-volumes/${id}`
+      : sharedVolumePath(name)
+  const ids = new Set([...Object.keys(known), ...Object.keys(desired)])
+  return Object.fromEntries(
+    [...ids]
+      .filter((id) => known[id] !== desired[id])
+      .map((id) => [path(id, known[id]), path(id, desired[id])]),
+  )
+}
+
 export function resolveSharedDownloadPath(
   store: Pick<
     ReturnType<typeof storeJson.validate>,
@@ -33,6 +55,22 @@ export function resolveSharedDownloadPath(
     return `${filebrowserMountpoint}/${subfolder}`
   }
   return null
+}
+
+/** The shared volume downloads go to, or null when the target is anything else. */
+export function resolveSharedVolumeTarget(
+  store: Pick<
+    ReturnType<typeof storeJson.validate>,
+    'downloadTarget' | 'sharedVolumeId' | 'sharedVolumeSubpath'
+  > | null,
+): { id: string; subpath: string } | null {
+  if (store?.downloadTarget !== 'volume' || !store.sharedVolumeId) return null
+  return {
+    id: store.sharedVolumeId,
+    subpath:
+      (store.sharedVolumeSubpath ?? 'qbittorrent').replace(/^\/+|\/+$/g, '') ||
+      'qbittorrent',
+  }
 }
 
 export const subfolderPattern = {
