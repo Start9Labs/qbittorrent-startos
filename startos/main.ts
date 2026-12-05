@@ -15,6 +15,8 @@ import {
   uiPort,
 } from './utils'
 
+const runtimeUser = { PUID: '1000', PGID: '1000' }
+
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info(i18n('Starting qBittorrent!'))
 
@@ -175,6 +177,17 @@ export const main = sdk.setupMain(async ({ effects }) => {
       exec: {
         // Finish the persisted rename batch before starting any torrent workload.
         fn: async (subcontainer) => {
+          await subcontainer.execFail(
+            [
+              'python3',
+              '/assets/scripts/prepare-dirs.py',
+              runtimeUser.PUID,
+              runtimeUser.PGID,
+              '/config',
+              '/config/qBittorrent',
+            ],
+            { user: 'root', timeout: null },
+          )
           let known =
             (await storeJson.read((s) => s.sharedVolumeNames).once()) ?? {}
           const desired = Object.fromEntries(
@@ -191,7 +204,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
                   renames: renamedVolumePaths(known, desired),
                 }),
               ],
-              { user: 'root', timeout: null },
+              // Replay with the privileges of the profile and journal owner.
+              { user: `${runtimeUser.PUID}:${runtimeUser.PGID}`, timeout: null },
             )
             const result: {
               names: Record<string, string>
@@ -228,8 +242,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         // QBT_SAVE_PATH is the resolved download directory inside the container;
         // QBT_TEMP_PATH, when set, is where unfinished downloads are kept instead.
         env: {
-          PUID: '1000',
-          PGID: '1000',
+          ...runtimeUser,
           TZ: 'Etc/UTC',
           WEBUI_PORT: String(uiPort),
           QBT_PEER_PORT: String(peerPort),

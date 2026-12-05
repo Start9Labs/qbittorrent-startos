@@ -1,7 +1,7 @@
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
-import { subfolderPattern } from '../utils'
+import { sharedVolumePath, subfolderPattern } from '../utils'
 
 const { InputSpec, Value, Variants } = sdk
 
@@ -34,11 +34,9 @@ export const inputSpec = InputSpec.of({
               default:
                 (writable.find((v) => v.id === current) ?? writable[0])?.id ??
                 null,
+              // StartOS resolves selection IDs from unique display labels.
               values: Object.fromEntries(
-                grants.map((v) => [
-                  v.id,
-                  v.readonly ? `${v.name} (${i18n('read-only')})` : v.name,
-                ]),
+                grants.map(({ id, name }) => [id, sharedVolumePath(name)]),
               ),
               disabled: grants.length
                 ? grants.filter((v) => v.readonly).map((v) => v.id)

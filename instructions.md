@@ -27,7 +27,7 @@ A shared volume is a folder StartOS manages outside any one service — on your 
 
 1. In StartOS, open **System → Shared Volumes** and create a volume, or pick one you already have.
 2. Give qBittorrent **Read/write** access to it, either there or on this service's **Shared Volumes** tab.
-3. Run the **"Set Download Location"** action, choose **Shared volume**, pick the volume, and (optionally) change the subfolder (default `qbittorrent`).
+3. Run the **"Set Download Location"** action, choose **Shared volume**, pick the volume by its mount path, and optionally change the subfolder (default `qbittorrent`). Choose a subfolder that does not pass through a symbolic link.
 
 Inside qBittorrent the volume is the folder `/mnt/volumes/<volume name>`, so downloads land in `/mnt/volumes/<volume name>/qbittorrent`. Every volume you give qBittorrent access to appears under `/mnt/volumes` this way, and you can save an individual torrent or a category to any of them.
 

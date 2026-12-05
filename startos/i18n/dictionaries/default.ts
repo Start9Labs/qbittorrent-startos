@@ -45,7 +45,6 @@ const dict = {
   'Shared volume': 32,
   'Shared Volume': 33,
   'The shared volume to save downloads on. Only volumes qBittorrent has read/write access to can be chosen; give it access under Shared Volumes in StartOS.': 34,
-  'read-only': 35,
   'qBittorrent has no access to a shared volume yet. Give it access under Shared Volumes in StartOS, then run this action again.': 36,
   'Shared Volume Subfolder': 37,
   'Folder on the shared volume where downloads are saved. Created automatically.': 38,

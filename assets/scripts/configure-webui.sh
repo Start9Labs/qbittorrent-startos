@@ -34,7 +34,6 @@ set -e
 : "${QBT_PROXY_IP:?Missing StartOS proxy address}"
 
 CONF=/config/qBittorrent/qBittorrent.conf
-mkdir -p /config/qBittorrent
 
 # Resolve the save path; strip any trailing slash so we can re-append cleanly.
 SAVE="${QBT_SAVE_PATH:-/downloads}"
@@ -49,8 +48,7 @@ PGID="${PGID:-1000}"
 # them on this service's own volume.
 TEMP="${QBT_TEMP_PATH:-$SAVE/incomplete}"
 TEMP="${TEMP%/}"
-mkdir -p "$SAVE" "$TEMP"
-chown "$PUID:$PGID" "$SAVE" "$TEMP" 2>/dev/null || true
+python3 /assets/scripts/prepare-dirs.py "$PUID" "$PGID" "$SAVE" "$TEMP"
 
 if [ ! -f "$CONF" ]; then
   cat > "$CONF" <<'QBT_SEED_EOF'

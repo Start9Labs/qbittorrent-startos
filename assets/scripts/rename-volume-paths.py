@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize recorded shared-volume paths before qBittorrent starts, as root.
+"""Synchronize recorded shared-volume paths before qBittorrent starts.
 
 The argument contains `known` names, desired `names`, and old-to-new `renames`.
 The caller persists each returned name map and repeats until `done` is true.
@@ -41,17 +41,12 @@ def moved_bytes(raw):
 
 
 def replace(path, data):
-    """Durably replace a file, preserving an existing owner and mode."""
+    """Durably replace a file, preserving its mode if it exists."""
     stat = os.stat(path) if os.path.exists(path) else None
     tmp = path + ".volume-rename"
     with open(tmp, "wb") as out:
         out.write(data)
-        os.chown(
-            tmp,
-            stat.st_uid if stat else os.getuid(),
-            stat.st_gid if stat else os.getgid(),
-        )
-        os.chmod(tmp, (stat.st_mode & 0o7777) if stat else 0o600)
+        os.fchmod(out.fileno(), (stat.st_mode & 0o7777) if stat else 0o600)
         out.flush()
         os.fsync(out.fileno())
     os.replace(tmp, path)
