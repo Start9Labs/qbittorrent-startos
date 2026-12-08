@@ -61,7 +61,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   let mounts = sdk.Mounts.of()
     // App config (qBittorrent.conf, categories, RSS, logs, …)
     .mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath: 'config',
       mountpoint: '/config',
       readonly: false,
@@ -70,7 +70,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     // path is `/downloads/`; without this mount, downloads land on the
     // container's ephemeral filesystem and are lost on every restart.
     .mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath: 'downloads',
       mountpoint: '/downloads',
       readonly: false,
