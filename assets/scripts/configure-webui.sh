@@ -15,7 +15,8 @@
 #   QBT_PW_HASH env var, set by main.ts from the store; empty until the user
 #   runs the "Set Admin Password" action.
 # - The save path arrives via QBT_SAVE_PATH (set by main.ts from the "Set
-#   Download Location" action): /downloads for local storage, or
+#   Download Location" action): /downloads for local storage,
+#   /mnt/volumes/<volume name>/<subfolder> on a shared volume, or
 #   /mnt/filebrowser/<subfolder> when downloads are routed into FileBrowser Quantum.
 #   It is upserted on every boot so switching location takes effect, and the
 #   directory is created + chowned to PUID:PGID so qBittorrent can write it and
@@ -33,7 +34,6 @@ set -e
 : "${QBT_PROXY_IP:?Missing StartOS proxy address}"
 
 CONF=/config/qBittorrent/qBittorrent.conf
-mkdir -p /config/qBittorrent
 
 # Resolve the save path; strip any trailing slash so we can re-append cleanly.
 SAVE="${QBT_SAVE_PATH:-/downloads}"
@@ -44,8 +44,11 @@ PGID="${PGID:-1000}"
 # Ensure the download dirs exist and are owned by the qBittorrent runtime user.
 # (This script runs as root before s6 drops to PUID:PGID.) Non-recursive so we
 # never rewrite ownership of a large pre-existing download tree.
-mkdir -p "$SAVE" "$SAVE/incomplete"
-chown "$PUID:$PGID" "$SAVE" "$SAVE/incomplete" 2>/dev/null || true
+# Unfinished downloads sit beside the finished ones unless QBT_TEMP_PATH puts
+# them on this service's own volume.
+TEMP="${QBT_TEMP_PATH:-$SAVE/incomplete}"
+TEMP="${TEMP%/}"
+python3 /assets/scripts/prepare-dirs.py "$PUID" "$PGID" "$SAVE" "$TEMP"
 
 if [ ! -f "$CONF" ]; then
   cat > "$CONF" <<'QBT_SEED_EOF'
@@ -105,8 +108,30 @@ upsert_migrated BitTorrent 'Session\UseRandomPort' false 'General\UseRandomPort'
 upsert BitTorrent 'Session\AnnouncePort' "$QBT_ANNOUNCE_PORT"
 upsert_migrated Network PortForwardingEnabled false 'Connection\UPnP'
 
-upsert BitTorrent 'Session\DefaultSavePath' "$SAVE/"
-upsert BitTorrent 'Session\TempPath' "$SAVE/incomplete/"
+SAVE_INI="$(QBT_RAW_VALUE="$SAVE/" python3 /assets/scripts/qsettings.py)"
+TEMP_INI="$(QBT_RAW_VALUE="$TEMP/" python3 /assets/scripts/qsettings.py)"
+upsert BitTorrent 'Session\DefaultSavePath' "$SAVE_INI"
+# Restore the native enabled setting when local staging ends.
+TEMP_MANAGED=/config/.incomplete-on-local
+TEMP_ENABLED_KEY='Session\TempPathEnabled'
+if [ -n "$QBT_TEMP_PATH" ]; then
+  if [ ! -f "$TEMP_MANAGED" ]; then
+    previous="$(QBT_K="$TEMP_ENABLED_KEY" awk '
+      BEGIN{ prefix=ENVIRON["QBT_K"] "=" }
+      /^\[/{ ins=($0=="[BitTorrent]") }
+      ins && index($0,prefix)==1{ value=substr($0,length(prefix)+1) }
+      END{ print value }
+    ' "$CONF")"
+    printf '%s\n' "${previous:-false}" > "$TEMP_MANAGED.tmp"
+    mv "$TEMP_MANAGED.tmp" "$TEMP_MANAGED"
+  fi
+  upsert BitTorrent "$TEMP_ENABLED_KEY" true
+elif [ -f "$TEMP_MANAGED" ]; then
+  previous="$(head -n 1 "$TEMP_MANAGED")"
+  upsert BitTorrent "$TEMP_ENABLED_KEY" "${previous:-false}"
+  rm -f "$TEMP_MANAGED"
+fi
+upsert BitTorrent 'Session\TempPath' "$TEMP_INI"
 
 if [ -n "$QBT_PW_HASH" ]; then
   upsert_webui Password_PBKDF2 "\"$QBT_PW_HASH\""
