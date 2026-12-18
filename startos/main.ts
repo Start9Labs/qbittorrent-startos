@@ -205,7 +205,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
                 }),
               ],
               // Replay with the privileges of the profile and journal owner.
-              { user: `${runtimeUser.PUID}:${runtimeUser.PGID}`, timeout: null },
+              {
+                user: `${runtimeUser.PUID}:${runtimeUser.PGID}`,
+                timeout: null,
+              },
             )
             const result: {
               names: Record<string, string>
