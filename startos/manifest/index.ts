@@ -14,7 +14,7 @@ export const manifest = setupManifest({
   sharedVolumes: true,
   images: {
     qbittorrent: {
-      source: { dockerTag: 'linuxserver/qbittorrent:5.3.1' },
+      source: { dockerTag: 'linuxserver/qbittorrent:5.3.2' },
       arch: ['x86_64', 'aarch64'],
     },
   },
